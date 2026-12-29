@@ -1,6 +1,8 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 
+REM Version 1.3
+
 REM ====================================================================
 REM Name: Farbkonstanten - Farbmodus Standard AN
 REM Erklaerung: ANSI-Farben zentral definiert.
@@ -94,6 +96,7 @@ REM            Abgleich mit einer Hashdatei der Algorithmus automatisch
 REM            aus der Hashdatei erkannt.
 REM ====================================================================
 set "ALGO_EXPLICIT=0"
+set "SC=0"
 
 REM ====================================================================
 REM Name: Skriptname merken
@@ -103,6 +106,7 @@ REM            Namen VOR dem Parsen sichern und in Hilfe/Fehlertexten
 REM            nur %SCRIPT_NAME% verwenden.
 REM ====================================================================
 set "SCRIPT_NAME=%~nx0"
+set "SIGCHECK=%~dp0sigcheck.exe"
 
 
 REM ====================================================================
@@ -152,6 +156,14 @@ if /i "%~1"=="-nc" (
   set "GREEN_O="
   set "RESET="
   set "ESC="
+  shift
+  goto :ParseArgs
+)
+
+REM Name: Signatur-Anzeige
+REM Erklaerung: -sc aktiviert die optionale Signaturausgabe mit sigcheck.exe.
+if /i "%~1"=="-sc" (
+  set "SC=1"
   shift
   goto :ParseArgs
 )
@@ -251,7 +263,11 @@ if /i "%LANG%"=="EN" (
   set "L_ERR_NO_PATH=Error: No path provided."
   set "L_ERR_HINT=Type "%SCRIPT_NAME% -h" to display help."
   set "L_ERR_HASHFILE=Hashfile not found"
+  set "L_ERR_SIGCHECK=The -sc option requires sigcheck.exe next to this script."
+  set "L_ERR_SIGINFO=Sigcheck returned no signature information. If this is the first run, start sigcheck.exe manually and accept its license."
+  set "L_SC_SIGNATURE=Signature"
   set "L_ERR_PATH_NOT_FOUND=Path, wildcard, or directory not found:"
+  set "L_ERR_NO_FILES_ONLY_DIRS=No files found, only directories:"
   set "L_ERROR=ERROR"
 ) else (
   set "L_USAGE=Verwendung:"
@@ -277,8 +293,17 @@ if /i "%LANG%"=="EN" (
   set "L_ERR_NO_PATH=Fehler: Kein Pfad angegeben."
   set "L_ERR_HINT=Geben Sie "%SCRIPT_NAME% -h" ein, um die Hilfe anzuzeigen."
   set "L_ERR_HASHFILE=Hashdatei nicht gefunden"
+  set "L_ERR_SIGCHECK=Die Option -sc benoetigt sigcheck.exe neben diesem Skript."
+  set "L_ERR_SIGINFO=Sigcheck hat keine Signaturinformationen geliefert. Starten Sie sigcheck.exe beim ersten Aufruf manuell und akzeptieren Sie die Lizenz."
+  set "L_SC_SIGNATURE=Signatur"
   set "L_ERR_PATH_NOT_FOUND=Pfad, Platzhalter oder Ordner nicht gefunden:"
+  set "L_ERR_NO_FILES_ONLY_DIRS=Keine Dateien gefunden, nur Verzeichnisse:"
   set "L_ERROR=FEHLER"
+)
+
+if "%SC%"=="1" if not exist "%SIGCHECK%" (
+  echo %RED_H%%L_ERR_SIGCHECK%%RESET% "%SIGCHECK%"
+  exit /b 1
 )
 
 REM Name: Hashdatei-Validierung
@@ -337,7 +362,10 @@ REM ====================================================================
 REM FUNKTION: IsWildcard
 REM Name: Wildcard-Verarbeitung
 REM Erklaerung: Wird aufgerufen, wenn * oder ? im Parameternamen steht.
-REM            Verarbeitet alle Treffer im aktuellen (oder angegebenen) Ordner.
+REM            Verarbeitet alle Datei-Treffer im aktuellen (oder
+REM            angegebenen) Ordner. Verzeichnisse werden von der
+REM            einfachen for-Schleife nicht geliefert; sie werden nur
+REM            fuer die Fehlermeldung per "for /d" gezaehlt.
 REM ====================================================================
 :IsWildcard
 set "FOUND=0"
@@ -350,12 +378,22 @@ for %%F in (%TARGET%) do (
 
 REM Name: Wildcard-Fehlerabfrage
 REM Erklaerung: Wenn kein einziges File gefunden wurde, gibt es eine Fehlermeldung.
+REM            Passte der Platzhalter ausschließlich auf Verzeichnisse (z.B.
+REM            "zsum *" in einem Ordner ohne Dateien), lautet die Meldung
+REM            entsprechend konkreter statt der allgemeinen "nicht gefunden"-Meldung.
 if "!FOUND!"=="0" (
-  echo %RED_H%%L_ERR_PATH_NOT_FOUND%%RESET% %MAGENTA_L%"%TARGET%"%RESET%
+  set "DIRS_FOUND=0"
+  for /d %%D in (%TARGET%) do set "DIRS_FOUND=1"
+  if "!DIRS_FOUND!"=="1" (
+    echo %RED_H%%L_ERR_NO_FILES_ONLY_DIRS%%RESET% %MAGENTA_L%"%TARGET%"%RESET%
+  ) else (
+    echo %RED_H%%L_ERR_PATH_NOT_FOUND%%RESET% %MAGENTA_L%"%TARGET%"%RESET%
+  )
   exit /b 1
 )
 :EndRouting
 
+if defined SC_ERROR exit /b 1
 exit /b 0
 
 
@@ -390,6 +428,11 @@ echo   %MAGENTA_L%-h --help /? -?%RESET%  %YELLOW_H%%L_HELP_OPT%%RESET%
 echo   %MAGENTA_L%-de%RESET%            %YELLOW_H%%L_HELP_DE%%RESET%
 echo   %MAGENTA_L%-en%RESET%            %YELLOW_H%%L_HELP_EN%%RESET%
 echo   %MAGENTA_L%-nc%RESET%            %YELLOW_H%%L_HELP_NC%%RESET%
+if /i "%LANG%"=="EN" (
+  echo   %MAGENTA_L%-sc%RESET%            %YELLOW_H%Show signature status, signing date and publisher using sigcheck.exe beside this script.%RESET%
+) else (
+  echo   %MAGENTA_L%-sc%RESET%            %YELLOW_H%Signaturstatus, Signaturdatum und Herausgeber mit sigcheck.exe neben diesem Skript anzeigen.%RESET%
+)
 echo.
 echo %CYAN_H%%L_PARAM%%RESET%
 echo   %MAGENTA_L%"Path"%RESET%         %YELLOW_H%%L_HELP_PATH%%RESET%
@@ -467,16 +510,41 @@ if defined HASHFILE (
   REM Erklaerung: Wertet die Variable O aus und gibt [OK] oder [FAIL] aus.
   if "!O!"=="1" (
     echo %GREEN_O%[OK]%RESET%   %MAGENTA_L%"%FILE%"%RESET% = %YELLOW_H%!H!%RESET%
+    if "%SC%"=="1" call :ShowSignature
   ) else (
     echo %RED_H%[FAIL]%RESET% %MAGENTA_L%"%FILE%"%RESET% = %YELLOW_H%!H!%RESET%
+    if "%SC%"=="1" call :ShowSignature
   )
 ) else (
   REM Name: Ergebnis-Ausgabe (ohne Vergleich)
   REM Erklaerung: Wenn keine Hashdatei angegeben war, wird der berechnete 
   REM            Hash einfach nur direkt in der Konsole angezeigt.
   echo %MAGENTA_L%"%FILE%"%RESET% = %YELLOW_H%!H!%RESET%
+  if "%SC%"=="1" call :ShowSignature
 )
 
+exit /b 0
+
+REM Name: Signaturausgabe
+REM Erklaerung: Zeigt nur Status, Signaturdatum und Herausgeber nach dem Hash.
+:ShowSignature
+set "SC_TEMP=%TEMP%\zsum-sigcheck-%RANDOM%-%RANDOM%.tmp"
+if exist "%SC_TEMP%" goto :ShowSignature
+echo   %L_SC_SIGNATURE%:
+"%SIGCHECK%" -nobanner "%FILE%" > "%SC_TEMP%"
+more "%SC_TEMP%" | findstr /i /c:"Verified:" /c:"Publisher:" /c:"Signing date:"
+set "SC_RESULT=!errorlevel!"
+del /q "%SC_TEMP%" >nul 2>&1
+if not "!SC_RESULT!"=="0" (
+  echo %RED_H%[%L_ERROR%]%RESET% %L_ERR_SIGINFO% "%FILE%"
+  set "SC_ERROR=1"
+  exit /b 1
+)
+if exist "%SC_TEMP%" (
+  echo %RED_H%[%L_ERROR%]%RESET% Could not remove temporary signature output "%SC_TEMP%".
+  set "SC_ERROR=1"
+  exit /b 1
+)
 exit /b 0
 
 

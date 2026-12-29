@@ -11,7 +11,7 @@
 [![Linux](https://img.shields.io/badge/shell-Bash-black)](#)
 [![Windows](https://img.shields.io/badge/shell-Batch%20%2F%20cmd-0078D4)](#)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2-orange)](#)
+[![Version](https://img.shields.io/badge/version-1.3-orange)](#)
 
 <img src="screenshots/linux-create.png" alt="zsum unter Linux" width="49%"> <img src="screenshots/windows-verify.png" alt="zsum unter Windows" width="49%">
 
@@ -44,7 +44,7 @@
 
 **Linux:** Bash und die coreutils (`md5sum`, `sha256sum`, `b2sum`, `cksum`) — auf praktisch jeder Distribution vorinstalliert. Optional `openssl` für MD2, MD4 und BLAKE2S.
 
-**Windows:** Windows 10 oder 11 (ältere Versionen ab Windows 7 funktionieren ebenfalls). `certutil` ist fester Bestandteil von Windows; zusätzlich wird nur für den Farbtalent-Check kurz PowerShell aufgerufen — fehlt es, schaltet zsum einfach die Farben ab und läuft normal weiter.
+**Windows:** Windows 10 oder 11 (ältere Versionen ab Windows 7 funktionieren ebenfalls). `certutil` ist fester Bestandteil von Windows; zusätzlich wird nur für den Farbtalent-Check kurz PowerShell aufgerufen — fehlt es, schaltet zsum einfach die Farben ab und läuft normal weiter. Für die optionale Signaturanzeige mit `-sc` muss `sigcheck.exe` neben `zsum.bat` liegen. Beim ersten Start von Sigcheck muss dessen Lizenz manuell akzeptiert werden.
 
 ### 🚀 Installation
 
@@ -119,6 +119,7 @@ zsum [Optionen] "Pfad" [Algorithmus] [Hashdatei]
 | `-h`, `--help` (Windows zusätzlich: `/?`, `-?`) | Hilfeseite anzeigen |
 | `-de` / `-en` | Ausgabe auf Deutsch bzw. Englisch erzwingen |
 | `-nc`, `--no-color` (nur Linux) | Farben für diesen Aufruf abschalten |
+| `-sc` (nur Windows) | Signaturstatus, Signaturdatum und Herausgeber mit `sigcheck.exe` nach der Prüfsumme anzeigen |
 
 **Beispiele**
 
@@ -128,6 +129,14 @@ Einzelne Datei prüfen (Standard ist SHA-256):
 zsum beispiel.iso
 zsum beispiel.iso MD5          # anderer Algorithmus
 ```
+
+Windows: Signaturinformationen nach der Prüfsumme ausgeben und an eine bestehende Prüfsummendatei anhängen:
+
+```bat
+zsum.bat -sc testdatei.exe SHA512 >> beispiel.txt
+```
+
+`sigcheck.exe` muss im selben Ordner wie `zsum.bat` liegen.
 
 <img src="screenshots/linux-create.png" alt="Einzelne Datei und Ordner unter Linux" width="70%">
 <img src="screenshots/windows-md5.png" alt="Expliziter Algorithmus unter Windows" width="60%">
@@ -249,7 +258,7 @@ Copyright (c) 2025 cvinz78 — lizenziert unter der **MIT-Lizenz**, siehe [LICEN
 
 **Linux:** Bash and coreutils (`md5sum`, `sha256sum`, `b2sum`, `cksum`) — preinstalled on virtually every distribution. Optional `openssl` for MD2, MD4 and BLAKE2S.
 
-**Windows:** Windows 10 or 11 (older versions down to Windows 7 also work). `certutil` ships with Windows; PowerShell is only invoked briefly for the color-capability check — if it is unavailable, zsum simply disables colors and keeps working.
+**Windows:** Windows 10 or 11 (older versions down to Windows 7 also work). `certutil` ships with Windows; PowerShell is only invoked briefly for the color-capability check — if it is unavailable, zsum simply disables colors and keeps working. The optional `-sc` signature display requires `sigcheck.exe` next to `zsum.bat`. Sigcheck's license must be accepted manually on its first run.
 
 ### 🚀 Installation
 
@@ -324,6 +333,7 @@ zsum [options] "path" [algorithm] [hashfile]
 | `-h`, `--help` (Windows also: `/?`, `-?`) | Show the help page |
 | `-de` / `-en` | Force German or English output |
 | `-nc`, `--no-color` (Linux only) | Disable colors for this call |
+| `-sc` (Windows only) | Show signature status, signing date and publisher with `sigcheck.exe` after the checksum |
 
 **Examples**
 
@@ -333,6 +343,14 @@ Hash a single file (SHA-256 is the default):
 zsum beispiel.iso
 zsum beispiel.iso MD5          # different algorithm
 ```
+
+On Windows, display signature details after the checksum and append the output to an existing checksum file:
+
+```bat
+zsum.bat -sc testdatei.exe SHA512 >> beispiel.txt
+```
+
+`sigcheck.exe` must be in the same folder as `zsum.bat`.
 
 <img src="screenshots/windows-md5.png" alt="Explicit algorithm on Windows" width="60%">
 
